@@ -1,11 +1,11 @@
-package com.kotlin.starter
+package com.sofi.loans.origination
 
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
 
 @SpringBootApplication
-class KotlinSpringbootStarterApplication
+class LoanOriginationApiApplication
 
 fun main(args: Array<String>) {
-    runApplication<KotlinSpringbootStarterApplication>(*args)
+    runApplication<LoanOriginationApiApplication>(*args)
 }
