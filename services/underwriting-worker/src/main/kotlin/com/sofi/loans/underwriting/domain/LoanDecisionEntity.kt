@@ -23,7 +23,7 @@ data class LoanDecisionEntity(
     @Column(nullable = false)
     val decision: UnderwritingDecision,
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "reason_codes", nullable = false, columnDefinition = "jsonb")
+    @Column(name = "reason_codes", nullable = false)
     val reasonCodes: List<String>,
     @Column(name = "created_at", nullable = false)
     val createdAt: Instant,
