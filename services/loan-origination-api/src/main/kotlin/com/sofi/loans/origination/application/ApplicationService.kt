@@ -9,6 +9,7 @@ import com.sofi.loans.origination.events.LoanApplicationSubmitted
 import com.sofi.loans.origination.events.TopicNames
 import com.sofi.loans.origination.exception.ApplicationNotFoundException
 import com.sofi.loans.origination.repository.LoanApplicationRepository
+import org.slf4j.LoggerFactory
 import org.springframework.kafka.core.KafkaTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -20,8 +21,11 @@ class ApplicationService(
     private val loanApplicationRepository: LoanApplicationRepository,
     private val kafkaTemplate: KafkaTemplate<String, LoanApplicationSubmitted>,
 ) {
+    private val logger = LoggerFactory.getLogger(javaClass)
+
     @Transactional
     fun createApplication(request: CreateApplicationRequest): CreateApplicationResponse {
+        val started = System.currentTimeMillis()
         val memberId = request.memberId ?: throw IllegalArgumentException("memberId is required")
         val applicationId = UUID.randomUUID()
         val now = Instant.now()
@@ -55,6 +59,12 @@ class ApplicationService(
             )
 
         kafkaTemplate.send(TopicNames.APPLICATIONS_SUBMITTED, application.id.toString(), event)
+        logger.info(
+            "Application submitted eventId={} applicationId={} durationMs={}",
+            event.eventId,
+            application.id,
+            System.currentTimeMillis() - started,
+        )
 
         return CreateApplicationResponse(
             applicationId = application.id,
