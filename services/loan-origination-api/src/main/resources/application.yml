@@ -1,23 +1,16 @@
 spring:
-  main:
-    allow-bean-definition-overriding: true
+  application:
+    name: loan-origination-api
   datasource:
-    url: jdbc:postgresql://db:5432/springboot_starter
-    username: your_db_username
-    password: your_db_password
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/loan_origination}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
-      ddl-auto: none
-    show-sql: true
+      ddl-auto: validate
   flyway:
     enabled: true
     locations: classpath:db/migration
-    baseline-on-migrate: true
-springdoc:
-  api-docs:
-    path: /v1/api-docs
-  swagger-ui:
-    path: /swagger-ui.html
-    operationsSorter: alpha
-    defaultModelsExpandDepth: -1
+server:
+  port: ${SERVER_PORT:8080}

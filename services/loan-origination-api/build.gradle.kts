@@ -29,7 +29,6 @@ dependencies {
     developmentOnly("org.springframework.boot:spring-boot-devtools")
     runtimeOnly("org.postgresql:postgresql")
     implementation("org.flywaydb:flyway-core:10.15.0")
-    runtimeOnly("org.flywaydb:flyway-sqlserver:10.15.0")
     runtimeOnly("org.flywaydb:flyway-database-postgresql:10.15.0")
     annotationProcessor("org.projectlombok:lombok")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
@@ -56,8 +55,8 @@ buildscript {
 }
 
 flyway {
-    url = "jdbc:postgresql://localhost:5432/springboot_starter"
-    user = "your_db_username"
-    password = "your_db_password"
+    url = System.getenv("SPRING_DATASOURCE_URL") ?: "jdbc:postgresql://localhost:5432/loan_origination"
+    user = System.getenv("SPRING_DATASOURCE_USERNAME") ?: "postgres"
+    password = System.getenv("SPRING_DATASOURCE_PASSWORD") ?: "postgres"
     locations = arrayOf("classpath:db/migration")
 }
