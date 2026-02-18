@@ -15,9 +15,9 @@ Kotlin + Spring Boot multi-service backend demo with Postgres and Kafka-style ev
 ## Local Infrastructure
 
 `infra/docker-compose.yml` starts:
-- Postgres (`5432`)
+- Postgres (`5433`)
 - Redpanda broker (`9092`)
-- Redpanda Console (`8080`)
+- Redpanda Console (`8085`)
 
 Databases created on startup:
 - `loan_origination`
@@ -27,6 +27,13 @@ Databases created on startup:
 
 1. Start infra:
 ```bash
+make infra-up
+```
+
+If you previously ran an older compose setup, reset the infra volume once:
+```bash
+make infra-down
+docker volume rm infra_postgres_data || true
 make infra-up
 ```
 

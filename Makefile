@@ -29,16 +29,28 @@ infra-up:
 infra-down:
 	$(DOCKER_COMPOSE) -f $(INFRA_COMPOSE_FILE) down
 
+.PHONY: infra-reset
+infra-reset:
+	$(DOCKER_COMPOSE) -f $(INFRA_COMPOSE_FILE) down -v
+
 .PHONY: infra-logs
 infra-logs:
 	$(DOCKER_COMPOSE) -f $(INFRA_COMPOSE_FILE) logs -f
 
 .PHONY: run-origination
 run-origination:
+	SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/loan_origination \
+	SPRING_DATASOURCE_USERNAME=postgres \
+	SPRING_DATASOURCE_PASSWORD=postgres \
+	KAFKA_BOOTSTRAP_SERVERS=localhost:9092 \
 	./gradlew :loan-origination-api:bootRun
 
 .PHONY: run-underwriting
 run-underwriting:
+	SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/underwriting \
+	SPRING_DATASOURCE_USERNAME=postgres \
+	SPRING_DATASOURCE_PASSWORD=postgres \
+	KAFKA_BOOTSTRAP_SERVERS=localhost:9092 \
 	./gradlew :underwriting-worker:bootRun
 
 .PHONY: demo

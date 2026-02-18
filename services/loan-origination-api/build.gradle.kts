@@ -43,7 +43,7 @@ kotlin {
 }
 
 flyway {
-    url = System.getenv("SPRING_DATASOURCE_URL") ?: "jdbc:postgresql://localhost:5432/loan_origination"
+    url = System.getenv("SPRING_DATASOURCE_URL") ?: "jdbc:postgresql://localhost:5433/loan_origination"
     user = System.getenv("SPRING_DATASOURCE_USERNAME") ?: "postgres"
     password = System.getenv("SPRING_DATASOURCE_PASSWORD") ?: "postgres"
     locations = arrayOf("classpath:db/migration")

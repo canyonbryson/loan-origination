@@ -13,10 +13,18 @@ echo "Starting infrastructure..."
 docker compose -f "$COMPOSE_FILE" up -d
 
 echo "Starting loan-origination-api..."
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/loan_origination \
+SPRING_DATASOURCE_USERNAME=postgres \
+SPRING_DATASOURCE_PASSWORD=postgres \
+KAFKA_BOOTSTRAP_SERVERS=localhost:9092 \
 ./gradlew :loan-origination-api:bootRun > /tmp/loan-origination.log 2>&1 &
 ORIG_PID=$!
 
 echo "Starting underwriting-worker..."
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/underwriting \
+SPRING_DATASOURCE_USERNAME=postgres \
+SPRING_DATASOURCE_PASSWORD=postgres \
+KAFKA_BOOTSTRAP_SERVERS=localhost:9092 \
 ./gradlew :underwriting-worker:bootRun > /tmp/underwriting-worker.log 2>&1 &
 WORKER_PID=$!
 

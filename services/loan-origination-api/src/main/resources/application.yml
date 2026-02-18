@@ -2,7 +2,7 @@ spring:
   application:
     name: loan-origination-api
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/loan_origination}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/loan_origination}
     username: ${SPRING_DATASOURCE_USERNAME:postgres}
     password: ${SPRING_DATASOURCE_PASSWORD:postgres}
     driver-class-name: org.postgresql.Driver
