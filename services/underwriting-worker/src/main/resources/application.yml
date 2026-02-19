@@ -35,3 +35,21 @@ management:
       enabled: true
     readinessstate:
       enabled: true
+
+app:
+  kafka:
+    topics:
+      applications-submitted: loan.applications.submitted
+      fraud-completed: loan.fraud.completed
+      applications-ready: loan.applications.ready
+      decisions-made: loan.decisions.made
+      notifications-sent: loan.notifications.sent
+      dlt-suffix: .dlt
+    retry:
+      attempts: 3
+      initial-backoff-ms: 1000
+      multiplier: 2.0
+      max-backoff-ms: 4000
+    keying:
+      application: applicationId
+      member: memberId

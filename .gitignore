@@ -38,3 +38,8 @@ out/
 
 ### Kotlin ###
 .kotlin
+
+### Frontend demo ###
+frontend/demo-ui/node_modules*
+frontend/demo-ui/dist/
+frontend/demo-ui/.vite/

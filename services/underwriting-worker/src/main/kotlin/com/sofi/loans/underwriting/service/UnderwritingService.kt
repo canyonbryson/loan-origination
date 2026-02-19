@@ -2,7 +2,8 @@ package com.sofi.loans.underwriting.service
 
 import com.sofi.loans.underwriting.domain.LoanDecisionEntity
 import com.sofi.loans.underwriting.domain.ProcessedEventEntity
-import com.sofi.loans.underwriting.events.LoanApplicationSubmitted
+import com.sofi.loans.underwriting.domain.UnderwritingDecision
+import com.sofi.loans.underwriting.events.ApplicationReadyForDecision
 import com.sofi.loans.underwriting.events.LoanDecisionMade
 import com.sofi.loans.underwriting.events.TopicNames
 import com.sofi.loans.underwriting.repository.LoanDecisionRepository
@@ -24,7 +25,7 @@ class UnderwritingService(
     private val logger = LoggerFactory.getLogger(javaClass)
 
     @Transactional
-    fun handleApplicationSubmitted(event: LoanApplicationSubmitted) {
+    fun handleApplicationReady(event: ApplicationReadyForDecision) {
         if (processedEventRepository.existsById(event.eventId)) {
             logger.info("Skipping duplicate event eventId={} applicationId={}", event.eventId, event.applicationId)
             return
@@ -49,7 +50,7 @@ class UnderwritingService(
 
         val started = System.currentTimeMillis()
         val now = Instant.now()
-        val decisionResult = underwritingRulesEngine.evaluate(event.creditScore, event.dtiBps)
+        val decisionResult = evaluateDecision(event)
 
         val decision =
             loanDecisionRepository.save(
@@ -75,7 +76,9 @@ class UnderwritingService(
                 eventId = UUID.randomUUID(),
                 occurredAt = now,
                 schemaVersion = 1,
+                eventType = "LoanDecisionMade",
                 applicationId = decision.applicationId,
+                memberId = event.memberId,
                 decision = decision.decision.name,
                 reasonCodes = decision.reasonCodes,
             )
@@ -90,6 +93,22 @@ class UnderwritingService(
             System.currentTimeMillis() - started,
         )
     }
+
+    private fun evaluateDecision(event: ApplicationReadyForDecision): DecisionResult =
+        when (event.fraudResult) {
+            "FAIL" ->
+                DecisionResult(
+                    decision = UnderwritingDecision.DECLINED,
+                    reasonCodes = listOf("FRAUD_FAIL"),
+                )
+            "REVIEW" ->
+                DecisionResult(
+                    decision = UnderwritingDecision.REVIEW,
+                    reasonCodes = listOf("FRAUD_REVIEW"),
+                )
+            "PASS" -> underwritingRulesEngine.evaluate(event.creditScore, event.dtiBps)
+            else -> throw IllegalArgumentException("Unsupported fraudResult: ${event.fraudResult}")
+        }
 
     @Transactional(readOnly = true)
     fun getDecisionByApplicationId(applicationId: UUID): LoanDecisionEntity? =

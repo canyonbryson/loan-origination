@@ -7,6 +7,7 @@ data class LoanApplicationSubmitted(
     val eventId: UUID,
     val occurredAt: Instant,
     val schemaVersion: Int = 1,
+    val eventType: String = "LoanApplicationSubmitted",
     val applicationId: UUID,
     val memberId: UUID,
     val requestedAmountCents: Long,

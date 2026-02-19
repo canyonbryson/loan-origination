@@ -1,0 +1,44 @@
+spring:
+  application:
+    name: application-joiner
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    streams:
+      application-id: ${KAFKA_STREAMS_APPLICATION_ID:application-joiner-v1}
+      properties:
+        processing.guarantee: at_least_once
+        auto.offset.reset: earliest
+        commit.interval.ms: 1000
+        default.deserialization.exception.handler: org.apache.kafka.streams.errors.LogAndContinueExceptionHandler
+server:
+  port: ${SERVER_PORT:8086}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+app:
+  kafka:
+    topics:
+      applications-submitted: loan.applications.submitted
+      fraud-completed: loan.fraud.completed
+      applications-ready: loan.applications.ready
+      decisions-made: loan.decisions.made
+      notifications-sent: loan.notifications.sent
+      dlt-suffix: .dlt
+    join:
+      window-minutes: 10
+      grace-minutes: 2
+    keying:
+      application: applicationId
+      member: memberId

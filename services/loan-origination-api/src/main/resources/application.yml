@@ -16,6 +16,7 @@ spring:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
 server:
   port: ${SERVER_PORT:8080}
+  max-http-request-header-size: 64KB
 management:
   endpoints:
     web:
@@ -30,3 +31,27 @@ management:
       enabled: true
     readinessstate:
       enabled: true
+
+app:
+  testing:
+    failure-controls-enabled: false
+  kafka:
+    topics:
+      applications-submitted: loan.applications.submitted
+      fraud-completed: loan.fraud.completed
+      applications-ready: loan.applications.ready
+      decisions-made: loan.decisions.made
+      notifications-sent: loan.notifications.sent
+      dlt-suffix: .dlt
+    keying:
+      application: applicationId
+      member: memberId
+  outbox:
+    publisher:
+      enabled: true
+      fixed-delay-ms: 1000
+      batch-size: 100
+      max-attempts: 5
+      initial-backoff-ms: 1000
+      multiplier: 2.0
+      max-backoff-ms: 30000

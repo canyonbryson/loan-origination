@@ -1,7 +1,8 @@
 package com.sofi.loans.underwriting.service
 
-import com.sofi.loans.underwriting.events.LoanApplicationSubmitted
+import com.sofi.loans.underwriting.events.ApplicationReadyForDecision
 import com.sofi.loans.underwriting.events.LoanDecisionMade
+import com.sofi.loans.underwriting.events.TopicNames
 import com.sofi.loans.underwriting.repository.LoanDecisionRepository
 import com.sofi.loans.underwriting.repository.ProcessedEventRepository
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -34,10 +35,11 @@ class UnderwritingServiceIdempotencyTest(
     @Test
     fun `duplicate event is processed once`() {
         val event =
-            LoanApplicationSubmitted(
+            ApplicationReadyForDecision(
                 eventId = UUID.randomUUID(),
                 occurredAt = Instant.now(),
                 applicationId = UUID.randomUUID(),
+                fraudResult = "PASS",
                 memberId = UUID.randomUUID(),
                 requestedAmountCents = 2500000,
                 annualIncomeCents = 12000000,
@@ -45,14 +47,44 @@ class UnderwritingServiceIdempotencyTest(
                 dtiBps = 2800,
             )
 
-        underwritingService.handleApplicationSubmitted(event)
-        underwritingService.handleApplicationSubmitted(event)
+        underwritingService.handleApplicationReady(event)
+        underwritingService.handleApplicationReady(event)
 
         assertEquals(1, loanDecisionRepository.count())
         assertEquals(1, processedEventRepository.count())
         verify(loanDecisionKafkaTemplate, times(1)).send(
-            org.mockito.ArgumentMatchers.eq("loan.decisions.made"),
+            org.mockito.ArgumentMatchers.eq(TopicNames.DECISIONS_MADE),
             org.mockito.ArgumentMatchers.eq(event.applicationId.toString()),
+            org.mockito.ArgumentMatchers.any(),
+        )
+    }
+
+    @Test
+    fun `different event ids for same application keep side effects idempotent`() {
+        val applicationId = UUID.randomUUID()
+        val memberId = UUID.randomUUID()
+        val first =
+            ApplicationReadyForDecision(
+                eventId = UUID.randomUUID(),
+                occurredAt = Instant.now(),
+                applicationId = applicationId,
+                fraudResult = "PASS",
+                memberId = memberId,
+                requestedAmountCents = 2500000,
+                annualIncomeCents = 12000000,
+                creditScore = 720,
+                dtiBps = 2800,
+            )
+        val second = first.copy(eventId = UUID.randomUUID(), occurredAt = Instant.now().plusSeconds(1))
+
+        underwritingService.handleApplicationReady(first)
+        underwritingService.handleApplicationReady(second)
+
+        assertEquals(1, loanDecisionRepository.count())
+        assertEquals(2, processedEventRepository.count())
+        verify(loanDecisionKafkaTemplate, times(1)).send(
+            org.mockito.ArgumentMatchers.eq(TopicNames.DECISIONS_MADE),
+            org.mockito.ArgumentMatchers.eq(applicationId.toString()),
             org.mockito.ArgumentMatchers.any(),
         )
     }

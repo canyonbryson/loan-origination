@@ -1,0 +1,63 @@
+spring:
+  application:
+    name: event-ledger-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/event_ledger}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: event-ledger-service-v1
+      auto-offset-reset: earliest
+    listener:
+      ack-mode: record
+server:
+  port: ${SERVER_PORT:8084}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+app:
+  kafka:
+    topics:
+      applications-submitted: loan.applications.submitted
+      fraud-completed: loan.fraud.completed
+      applications-ready: loan.applications.ready
+      decisions-made: loan.decisions.made
+      notifications-sent: loan.notifications.sent
+      dlt-suffix: .dlt
+    keying:
+      application: applicationId
+      member: memberId
+  ledger:
+    pagination:
+      default-limit: 200
+      max-limit: 500
+    sse-heartbeat-ms: 15000
+    replay:
+      topic-prefix: loan.replay.
+      default-topics:
+        - loan.applications.submitted
+        - loan.fraud.completed
+        - loan.applications.ready
+        - loan.decisions.made
+        - loan.notifications.sent

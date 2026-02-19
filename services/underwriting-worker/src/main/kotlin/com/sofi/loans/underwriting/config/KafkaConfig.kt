@@ -1,6 +1,5 @@
 package com.sofi.loans.underwriting.config
 
-import com.sofi.loans.underwriting.events.LoanApplicationSubmitted
 import com.sofi.loans.underwriting.events.LoanDecisionMade
 import org.apache.kafka.clients.consumer.ConsumerConfig
 import org.apache.kafka.clients.producer.ProducerConfig
@@ -17,7 +16,6 @@ import org.springframework.kafka.core.DefaultKafkaProducerFactory
 import org.springframework.kafka.core.KafkaTemplate
 import org.springframework.kafka.core.ProducerFactory
 import org.springframework.kafka.listener.DefaultErrorHandler
-import org.springframework.kafka.support.serializer.JsonDeserializer
 import org.springframework.kafka.support.serializer.JsonSerializer
 
 @Configuration
@@ -26,23 +24,27 @@ class KafkaConfig(
     private val kafkaProperties: KafkaProperties,
 ) {
     @Bean
-    fun loanApplicationConsumerFactory(): ConsumerFactory<String, LoanApplicationSubmitted> {
+    fun loanApplicationConsumerFactory(): ConsumerFactory<String, String> {
         val props = kafkaProperties.buildConsumerProperties(null).toMutableMap()
         props[ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG] = StringDeserializer::class.java
-        props[ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG] = JsonDeserializer::class.java
-        props[JsonDeserializer.TRUSTED_PACKAGES] = "*"
-        props[JsonDeserializer.USE_TYPE_INFO_HEADERS] = false
-        props[JsonDeserializer.VALUE_DEFAULT_TYPE] = LoanApplicationSubmitted::class.java.name
-        return DefaultKafkaConsumerFactory(props)
+        props[ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG] = StringDeserializer::class.java
+        return DefaultKafkaConsumerFactory(props, StringDeserializer(), StringDeserializer())
     }
 
     @Bean
     fun loanApplicationKafkaListenerContainerFactory(
         underwritingErrorHandler: DefaultErrorHandler,
-    ): ConcurrentKafkaListenerContainerFactory<String, LoanApplicationSubmitted> {
-        val factory = ConcurrentKafkaListenerContainerFactory<String, LoanApplicationSubmitted>()
+    ): ConcurrentKafkaListenerContainerFactory<String, String> {
+        val factory = ConcurrentKafkaListenerContainerFactory<String, String>()
         factory.consumerFactory = loanApplicationConsumerFactory()
         factory.setCommonErrorHandler(underwritingErrorHandler)
+        return factory
+    }
+
+    @Bean
+    fun dltKafkaListenerContainerFactory(): ConcurrentKafkaListenerContainerFactory<String, String> {
+        val factory = ConcurrentKafkaListenerContainerFactory<String, String>()
+        factory.consumerFactory = loanApplicationConsumerFactory()
         return factory
     }
 

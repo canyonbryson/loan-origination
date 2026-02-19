@@ -1,96 +1,130 @@
 # SoFi Loans Mini-Platform
 
-Kotlin + Spring Boot multi-service backend demo with Postgres and Kafka-style eventing (Redpanda).
+Event-driven Kotlin + Spring Boot lending platform with Postgres, Kafka (Redpanda), reliability patterns, and an Event Timeline UI.
 
-## Services
+## Platform Scope
 
-- `loan-origination-api` (`services/loan-origination-api`)
-  - REST API: `POST /applications`, `GET /applications/{id}`
-  - Persists applications and publishes `LoanApplicationSubmitted`
-- `underwriting-worker` (`services/underwriting-worker`)
-  - Kafka consumer for `loan.applications.submitted`
-  - Applies underwriting rules, persists decisions, publishes `LoanDecisionMade`
-  - Optional read API: `GET /decisions/{applicationId}`
+This project documents and implements a multi-service loan workflow with:
+- Loan origination ingestion (REST + outbox)
+- Fraud scoring microservice
+- Stream join (`submitted` + `fraud.completed` -> `applications.ready`)
+- Underwriting decisioning
+- Notification fan-out
+- Event ledger + replay APIs for timeline UX
+- DLQ/retry/backoff and idempotency for DB-backed business consumers
 
-## Local Infrastructure
+## Service Topology
 
-`infra/docker-compose.yml` starts:
-- Postgres (`5433`)
-- Redpanda broker (`9092`)
-- Redpanda Console (`8085`)
+Core services:
+- `services/loan-origination-api`
+- `services/fraud-service`
+- `services/application-joiner`
+- `services/underwriting-worker`
+- `services/notification-service`
+- `services/event-ledger-service`
 
-Databases created on startup:
-- `loan_origination`
-- `underwriting`
+Frontend:
+- `frontend/demo-ui` (Event Timeline UI)
 
-## Run
-
-1. Start infra:
-```bash
-make infra-up
-```
-
-If you previously ran an older compose setup, reset the infra volume once:
-```bash
-make infra-down
-docker volume rm infra_postgres_data || true
-make infra-up
-```
-
-2. Start origination API:
-```bash
-make run-origination
-```
-
-3. Start underwriting worker (second terminal):
-```bash
-make run-underwriting
-```
-
-4. Submit an application:
-```bash
-curl -X POST http://localhost:8080/applications \
-  -H "Content-Type: application/json" \
-  -d '{
-    "memberId": "b3f2a2a4-3f9d-4e7e-8c3b-0b0f7b7a2a77",
-    "requestedAmountCents": 2500000,
-    "annualIncomeCents": 12000000,
-    "creditScore": 720,
-    "dtiBps": 2800
-  }'
-```
-
-5. Query the decision:
-```bash
-curl http://localhost:8081/decisions/<applicationId>
-```
-
-## Health
-
-- Origination: `http://localhost:8080/actuator/health`
-- Underwriting: `http://localhost:8081/actuator/health`
+Infra:
+- `infra/docker-compose.yml` (Postgres, Redpanda, Console/UI)
 
 ## Event Topics
 
+Primary topics:
 - `loan.applications.submitted`
+- `loan.fraud.completed`
+- `loan.applications.ready`
 - `loan.decisions.made`
-- DLT: `loan.applications.submitted.dlt`
+- `loan.notifications.sent`
 
-## Tests
+Dead-letter topics:
+- `loan.applications.submitted.dlt`
+- `loan.fraud.completed.dlt`
+- `loan.decisions.made.dlt`
+- `loan.notifications.sent.dlt`
+- Any additional consumer topic follows `<originalTopic>.dlt`
 
-Run all tests:
+Keying convention:
+- Kafka key = `applicationId` (or `memberId` for member-centric streams)
+
+## End-to-End Flow
+
+1. Client submits `POST /applications`.
+2. Origination writes `loan_applications` + `outbox_events` in one transaction.
+3. Outbox publisher emits `LoanApplicationSubmitted`.
+4. Fraud service consumes submitted events and emits `FraudCheckCompleted`.
+5. Joiner combines submitted + fraud events and emits `ApplicationReadyForDecision`.
+6. Underwriting consumes ready events, stores decision, emits `LoanDecisionMade`.
+7. Notification service consumes decisions, stores send record, emits `NotificationSent`.
+8. Event ledger captures platform events (+ DLT events) for replay and timeline UI.
+
+## Reliability Patterns
+
+- Outbox pattern for DB->Kafka reliability in origination
+- Consumer idempotency via `processed_events(event_id, consumer)` for DB-backed business consumers
+- Event-ledger dedupe via unique `(topic, partition, offset)`
+- Retry/backoff: 3 attempts (1s, 2s, 4s)
+- Dead-letter routing after retries (`DefaultErrorHandler` + `DeadLetterPublishingRecoverer`)
+- Optional DLT persistence (`dead_letter_events`) for triage
+
+## Event Timeline and Replay
+
+Event ledger service APIs:
+- `GET /events?afterCursor=...&limit=200&topic=...&eventType=...&applicationId=...`
+- `GET /events/stream` (SSE live tail, supports the same optional filters)
+- `POST /replay/latest` (republish latest submitted application events to `loan.replay.<originalTopic>`)
+  - includes default primary topics and corresponding `.dlt` topics
+- `POST /replay` (manual replay to `loan.replay.<originalTopic>`)
+  - body: `fromOccurredAt` required, `topics` optional
+  - default replay scope when topics omitted: primary topics only (excludes `.dlt`)
+
+Timeline ordering contract:
+- Primary sort: `occurred_at ASC`
+- Tie-break: `topic ASC, partition ASC, offset ASC`
+
+Demo UI:
+- Tab 1: `Origination Flow` (submit + poll decision)
+- Tab 2: `Event Timeline` (history, live SSE, filters, one-click latest replay, advanced replay)
+
+## Local Run
+
+Start full baseline stack (Postgres, Redpanda, Console, and all service skeletons):
 ```bash
-make test
+make infra-up
 ```
 
-## Demo Script
+Service endpoints:
+- Origination: `http://localhost:8080/actuator/health`
+- Underwriting: `http://localhost:8081/actuator/health`
+- Fraud: `http://localhost:8082/actuator/health`
+- Notification: `http://localhost:8083/actuator/health`
+- Event ledger: `http://localhost:8084/actuator/health`
+- Application joiner: Kafka Streams worker (no HTTP endpoint)
+- Redpanda Console: `http://localhost:8085`
 
-One-command demo:
+Run a service module:
 ```bash
-scripts/demo.sh
+./gradlew :<module-name>:bootRun
+```
+
+Existing shortcuts:
+```bash
+make run-origination
+make run-underwriting
+make run-fraud
+make run-notification
+make run-ledger
+make run-joiner
+make demo-ui
+make acceptance-smoke
 ```
 
 ## Docs
 
-- Architecture: `docs/ARCHITECTURE.md`
+- Architecture overview: `ARCHITECTURE.md`
+- Detailed architecture: `docs/ARCHITECTURE.md`
 - Tradeoffs: `docs/TRADEOFFS.md`
+- Event conventions: `docs/EVENT_CONVENTIONS.md`
+- Implementation plan: `TODO.md`
+- Final acceptance checklist: `docs/final-acceptance.md`

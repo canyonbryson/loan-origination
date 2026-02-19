@@ -1,25 +1,32 @@
-# Task 0 Baseline Verification
+# Baseline Verification — Full Platform Branch
 
-Date: 2026-02-17
-Branch: `codex/feat-loan-platform`
+This baseline checklist validates that the branch is ready to start or continue full-platform extension work.
 
-## Commands and Results
+## 1) Repository and Build Baseline
 
-1. `docker compose -f src/main/docker/docker-compose.yml up -d --build`
-   - Result: failed
-   - Reason: `Cannot connect to the Docker daemon at unix:///Users/canyon/.docker/run/docker.sock`
+- [ ] Repository clones cleanly
+- [ ] `./gradlew tasks` lists expected service modules
+- [ ] `./gradlew test` passes at baseline for existing modules
 
-2. `docker compose -f src/main/docker/docker-compose.yml ps`
-   - Result: failed
-   - Reason: Docker daemon unavailable
+## 2) Local Runtime Baseline
 
-3. `./gradlew test`
-   - Result: failed (1/2 tests)
-   - Failing test: `KotlinSpringbootStarterApplicationTests.contextLoads`
-   - Root cause: Flyway datasource credentials are placeholders (`your_db_username`) and DB role does not exist.
+- [ ] `make infra-up` starts Postgres and Kafka broker locally
+- [ ] Kafka UI/Console is reachable
+- [ ] Existing service(s) can boot against local infra
 
-## Baseline Status
+## 3) Contract Baseline
 
-- Repo is cloned and accessible.
-- Baseline runtime checks are blocked by local Docker daemon unavailability.
-- Baseline test failure is reproducible and documented.
+- [ ] Topic names and key conventions are documented in `README.md`
+- [ ] Event envelope fields (`eventId`, `occurredAt`, `schemaVersion`, `eventType`, `applicationId`) are documented
+- [ ] Reliability patterns (outbox, idempotency, DLT) are documented
+
+## 4) Documentation Baseline
+
+- [ ] `README.md` reflects full platform scope
+- [ ] `ARCHITECTURE.md` reflects service boundaries and flow
+- [ ] `docs/ARCHITECTURE.md` reflects detailed design
+- [ ] `TODO.md` reflects current implementation plan
+
+## Notes
+
+Record environment-specific blockers (for example, Docker daemon unavailability) directly in this file when running baseline checks.

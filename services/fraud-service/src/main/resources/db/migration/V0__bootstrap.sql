@@ -1,0 +1,1 @@
+-- Bootstrap migration for service startup wiring.
